@@ -10,6 +10,6 @@ WORKDIR /app
 RUN mkdir -p /app/certs
 COPY --from=build /build/target/civicwarranty-backend-1.0.0.jar /app/app.jar
 COPY backend/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 EXPOSE 8080
 ENTRYPOINT ["/app/entrypoint.sh"]
