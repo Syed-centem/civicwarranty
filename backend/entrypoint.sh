@@ -16,4 +16,4 @@ if [ -n "$DSC_KEYSTORE_PATH" ] && [ ! -f "$DSC_KEYSTORE_PATH" ] && [ -n "$DSC_KE
     -dname "CN=CivicWarranty Municipal DSC, OU=Public Works Engineering, O=CivicWarranty Authority, L=Bengaluru, ST=KA, C=IN"
 fi
 
-exec java -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar
+exec java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar
