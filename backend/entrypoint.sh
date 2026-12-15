@@ -19,7 +19,7 @@ elif [ -n "$DSC_KEYSTORE_PATH" ] && [ ! -f "$DSC_KEYSTORE_PATH" ] && [ -n "$DSC_
     -dname "CN=CivicWarranty Municipal DSC, OU=Public Works Engineering, O=CivicWarranty Authority, L=Bengaluru, ST=KA, C=IN"
 fi
 
-JAR_PATH="/app/extracted/application.jar"
+JAR_PATH="/app/extracted/civicwarranty-backend-1.0.0.jar"
 if [ ! -f "$JAR_PATH" ]; then
   JAR_PATH="/app/app.jar"
 fi
