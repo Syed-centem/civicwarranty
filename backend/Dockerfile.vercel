@@ -3,12 +3,13 @@ WORKDIR /build
 COPY pom.xml ./pom.xml
 RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q package -DskipTests && \
+    java -Djarmode=tools -jar target/civicwarranty-backend-1.0.0.jar extract --destination /build/extracted
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN mkdir -p /app/certs
-COPY --from=build /build/target/civicwarranty-backend-1.0.0.jar /app/app.jar
+COPY --from=build /build/extracted /app/extracted
 COPY entrypoint.sh /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 ENV PORT=80

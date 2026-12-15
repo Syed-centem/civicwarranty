@@ -1,6 +1,7 @@
 package org.civicwarranty.config;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Component
+@Lazy(false)
 public class StartupConfigValidator {
 
     private final Environment env;

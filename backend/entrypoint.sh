@@ -1,7 +1,10 @@
 #!/bin/sh
 set -e
 
-if [ -n "$DSC_KEYSTORE_PATH" ] && [ ! -f "$DSC_KEYSTORE_PATH" ] && [ -n "$DSC_KEYSTORE_PASSWORD" ] && [ -n "$DSC_KEY_ALIAS" ]; then
+if [ -n "$DSC_KEYSTORE_BASE64" ] && [ -n "$DSC_KEYSTORE_PATH" ]; then
+  mkdir -p "$(dirname "$DSC_KEYSTORE_PATH")"
+  printf '%s' "$DSC_KEYSTORE_BASE64" | base64 -d > "$DSC_KEYSTORE_PATH"
+elif [ -n "$DSC_KEYSTORE_PATH" ] && [ ! -f "$DSC_KEYSTORE_PATH" ] && [ -n "$DSC_KEYSTORE_PASSWORD" ] && [ -n "$DSC_KEY_ALIAS" ]; then
   mkdir -p "$(dirname "$DSC_KEYSTORE_PATH")"
   keytool -genkeypair \
     -alias "$DSC_KEY_ALIAS" \
@@ -16,4 +19,14 @@ if [ -n "$DSC_KEYSTORE_PATH" ] && [ ! -f "$DSC_KEYSTORE_PATH" ] && [ -n "$DSC_KE
     -dname "CN=CivicWarranty Municipal DSC, OU=Public Works Engineering, O=CivicWarranty Authority, L=Bengaluru, ST=KA, C=IN"
 fi
 
-exec java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom -jar /app/app.jar
+JAR_PATH="/app/extracted/application.jar"
+if [ ! -f "$JAR_PATH" ]; then
+  JAR_PATH="/app/app.jar"
+fi
+
+exec java \
+  -XX:+UseContainerSupport \
+  -XX:MaxRAMPercentage=75.0 \
+  -XX:TieredStopAtLevel=1 \
+  -Djava.security.egd=file:/dev/./urandom \
+  -jar "$JAR_PATH"

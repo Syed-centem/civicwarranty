@@ -4,11 +4,18 @@ server:
 spring:
   application:
     name: civicwarranty
+  jmx:
+    enabled: false
+  main:
+    lazy-initialization: ${SPRING_LAZY_INIT:false}
   datasource:
     url: ${DB_URL:}
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+      minimum-idle: ${DB_POOL_MIN:1}
   jpa:
     open-in-view: false
     hibernate:
