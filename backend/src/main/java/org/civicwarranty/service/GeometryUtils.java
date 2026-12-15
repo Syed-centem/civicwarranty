@@ -12,8 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Centralizes conversions between REST/GeoJSON coordinates (lat, lng) and
- * MySQL 8.0 SRID 4326 JTS geometries (where EPSG:4326 axis 1 = latitude, axis 2 = longitude).
+ * Centralizes conversions between REST/GeoJSON coordinates (lng, lat) and
+ * JTS SRID 4326 geometries (x = longitude, y = latitude), matching Hibernate Spatial's
+ * MySQL 8 WKB axis mapping.
  */
 @Component
 public class GeometryUtils {
@@ -30,22 +31,25 @@ public class GeometryUtils {
 
     public Point createPoint(double lat, double lng) {
         validateLatLng(lat, lng);
-        Point pt = GEOMETRY_FACTORY.createPoint(new Coordinate(lat, lng));
+        Point pt = GEOMETRY_FACTORY.createPoint(new Coordinate(lng, lat));
         pt.setSRID(SRID_WGS84);
         return pt;
     }
 
+    /**
+     * Returns WKT in EPSG:4326 (lat lng) order for MySQL 8 ST_GeomFromText(..., 4326).
+     */
     public String toPointWkt(double lat, double lng) {
         validateLatLng(lat, lng);
         return String.format(java.util.Locale.ROOT, "POINT(%.8f %.8f)", lat, lng);
     }
 
     public double extractLat(Point point) {
-        return point.getX();
+        return point.getY();
     }
 
     public double extractLng(Point point) {
-        return point.getY();
+        return point.getX();
     }
 
     public Geometry parseGeometry(String geoJsonOrWkt) {
@@ -56,7 +60,7 @@ public class GeometryUtils {
         if (trimmed.startsWith("{")) {
             return parseGeoJson(trimmed);
         }
-        return parseWktSwappingIfNeeded(trimmed);
+        return parseWkt(trimmed);
     }
 
     public Geometry parseGeoJson(String geoJson) {
@@ -96,37 +100,34 @@ public class GeometryUtils {
         }
     }
 
-    private Geometry parseWktSwappingIfNeeded(String wkt) {
+    private Geometry parseWkt(String wkt) {
         try {
             WKTReader reader = new WKTReader(GEOMETRY_FACTORY);
-            Geometry raw = reader.read(wkt);
-            // Assume WKT is provided in standard GIS (lng lat) order if first coordinate looks like longitude > 90 or user explicitly supplies WKT;
-            // normalize to EPSG:4326 (lat, lng) for MySQL 8 SRID 4326 storage if needed.
-            // Specifically: if any coordinate has |x| > 90, treat input as (lng, lat) and swap.
-            boolean needsSwap = false;
-            for (Coordinate c : raw.getCoordinates()) {
-                if (Math.abs(c.x) > 90.0) {
-                    needsSwap = true;
-                    break;
-                }
+            Geometry geom = reader.read(wkt);
+            for (Coordinate c : geom.getCoordinates()) {
+                validateLatLng(c.y, c.x);
             }
-            if (needsSwap) {
-                raw.apply((CoordinateFilter) coord -> {
-                    double tmp = coord.x;
-                    coord.x = coord.y;
-                    coord.y = tmp;
-                });
-                raw.geometryChanged();
-            }
-            raw.setSRID(SRID_WGS84);
-            return raw;
+            geom.setSRID(SRID_WGS84);
+            return geom;
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid WKT geometry: " + e.getMessage(), e);
         }
     }
 
+    /**
+     * Returns WKT in EPSG:4326 (lat lng) order for MySQL 8 ST_GeomFromText(..., 4326).
+     */
     public String toWkt(Geometry geometry) {
-        return geometry.toText();
+        Geometry epsg = geometry.copy();
+        epsg.apply((CoordinateFilter) coord -> {
+            double tmp = coord.x;
+            coord.x = coord.y;
+            coord.y = tmp;
+        });
+        epsg.geometryChanged();
+        return epsg.toText();
     }
 
     public ObjectNode toGeoJson(Geometry geometry) {
@@ -134,8 +135,8 @@ public class GeometryUtils {
         if (geometry instanceof Point pt) {
             node.put("type", "Point");
             ArrayNode arr = node.putArray("coordinates");
-            arr.add(pt.getY());
             arr.add(pt.getX());
+            arr.add(pt.getY());
             return node;
         }
         if (geometry instanceof LineString ls) {
@@ -179,7 +180,7 @@ public class GeometryUtils {
             double lng = pt.get(0).asDouble();
             double lat = pt.get(1).asDouble();
             validateLatLng(lat, lng);
-            list.add(new Coordinate(lat, lng));
+            list.add(new Coordinate(lng, lat));
         }
         return list.toArray(new Coordinate[0]);
     }
@@ -203,8 +204,8 @@ public class GeometryUtils {
         ArrayNode arr = objectMapper.createArrayNode();
         for (Coordinate c : coords) {
             ArrayNode pt = arr.addArray();
-            pt.add(c.y); // GeoJSON [lng, lat]
-            pt.add(c.x);
+            pt.add(c.x); // GeoJSON [lng, lat]
+            pt.add(c.y);
         }
         return arr;
     }
